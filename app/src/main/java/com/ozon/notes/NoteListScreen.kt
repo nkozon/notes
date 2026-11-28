@@ -2321,6 +2321,7 @@ private fun CreateOptionItem(
             .height(54.dp)
             .advancedUiBlur(
                 liquidGlass = true,
+                dimAtLowFrosting = true,
                 hazeState = hazeState,
                 shape = shape,
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),

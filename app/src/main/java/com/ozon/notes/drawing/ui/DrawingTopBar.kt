@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.ozon.notes.AdvancedUiDropdownMenu
 import com.ozon.notes.HeaderMorphPopup
+import com.ozon.notes.PopupDialogContentPadding
+import com.ozon.notes.PopupOptionShape
 import com.ozon.notes.headerMorphAnchor
 import com.ozon.notes.rememberHeaderMorphState
 import com.ozon.notes.LocalHeaderMorphSettled
@@ -406,6 +408,7 @@ fun DrawingTopBar(
         onDismissRequest = { showTitleDialog = false },
         width = 360.dp,
         alignEnd = false,
+        contentPadding = PopupDialogContentPadding,
     ) {
         DrawingTitleDetailsContent(
             title = controller.title,
@@ -438,9 +441,7 @@ private fun DrawingTitleDetailsContent(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(20.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(
@@ -478,7 +479,7 @@ private fun DrawingTitleDetailsContent(
             label = { Text("Note Title") },
             placeholder = { Text("Drawing") },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = PopupOptionShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
@@ -489,7 +490,7 @@ private fun DrawingTitleDetailsContent(
         val formattedDate = remember(lastSavedTime) { sdf.format(Date(lastSavedTime)) }
 
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = PopupOptionShape,
             color = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp),
             modifier = Modifier.fillMaxWidth()
         ) {

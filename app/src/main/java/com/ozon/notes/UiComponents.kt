@@ -209,7 +209,7 @@ fun SortDropdown(
                 SingleChoiceSegmentedButtonRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .padding(vertical = 2.dp)
                 ) {
                     listOf("Entries", "Tags").forEachIndexed { index, label ->
                         SegmentedButton(
@@ -231,15 +231,9 @@ fun SortDropdown(
             }
 
             val options = if (selectedGroup == 1) tagOptions else titleOptions
-            options.forEachIndexed { index, order ->
+            options.forEach { order ->
                 val isSelected = selectedOrder == order
-                val itemShape = when {
-                    isSelected -> CircleShape
-                    options.size == 1 -> RoundedCornerShape(16.dp)
-                    index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-                    index == options.lastIndex -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
-                    else -> RoundedCornerShape(4.dp)
-                }
+                val itemShape = if (isSelected) CircleShape else PopupOptionShape
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -267,7 +261,7 @@ fun SortDropdown(
                         }
                     },
                     modifier = Modifier
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .padding(vertical = 3.dp)
                         .fillMaxWidth()
                         .clip(itemShape)
                         .background(
@@ -879,7 +873,7 @@ fun RatingListActiveSectionSelector(
                 AdvancedUiDropdownMenu(
                     expanded = dropdownExpanded,
                     onDismissRequest = { dropdownExpanded = false },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PopupCornerShape(28.dp),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     presetSuggestions.forEach { preset ->

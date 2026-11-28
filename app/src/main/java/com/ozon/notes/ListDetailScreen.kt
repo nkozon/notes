@@ -3205,7 +3205,10 @@ private fun RenameListDialog(
     onDismiss: () -> Unit,
     onConfirm: (NoteList, String, String?) -> Unit
 ) {
-    HeaderMorphPopup(expanded, morphState, onDismiss, width = 360.dp, alignEnd = false) {
+    HeaderMorphPopup(
+        expanded, morphState, onDismiss, width = 360.dp, alignEnd = false,
+        contentPadding = PopupDialogContentPadding,
+    ) {
         var newTitle by remember {
             mutableStateOf(TextFieldValue(text = list.title, selection = TextRange(list.title.length)))
         }
@@ -3214,8 +3217,7 @@ private fun RenameListDialog(
         val keyboardController = LocalSoftwareKeyboardController.current
         val settled = LocalHeaderMorphSettled.current
         Column(
-            // The popup adds 8 dp below the content, and the button touch target adds 4 dp.
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
@@ -3227,6 +3229,7 @@ private fun RenameListDialog(
                 onValueChange = { newTitle = it },
                 label = { Text("List Title") },
                 singleLine = true,
+                shape = PopupOptionShape,
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )

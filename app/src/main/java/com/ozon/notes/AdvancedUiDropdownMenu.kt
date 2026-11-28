@@ -1,8 +1,9 @@
 package com.ozon.notes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -21,7 +22,7 @@ fun AdvancedUiDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: Shape = PopupCornerShape(),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     morphState: HeaderMorphState? = null,
     morphWidth: Dp = 280.dp,
@@ -54,6 +55,7 @@ fun AdvancedUiDropdownMenu(
                 shape = shape,
                 backgroundColor = MaterialTheme.colorScheme.background,
                 liquidGlass = true,
+                dimAtLowFrosting = true,
             ).background(
                 advancedUiSurfaceColor(originalColor = containerColor, liquidGlass = true),
                 shape,
@@ -62,6 +64,8 @@ fun AdvancedUiDropdownMenu(
         shape = shape,
         containerColor = if (useBlur) Color.Transparent else containerColor,
         tonalElevation = if (useBlur) 0.dp else 3.dp,
-        content = popupContent,
-    )
+    ) {
+        // Material's dropdown supplies the first 8 dp of vertical padding.
+        Column(Modifier.padding(horizontal = PopupMenuInset, vertical = PopupMenuInset - 8.dp), content = popupContent)
+    }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.LocalResources
@@ -56,6 +57,7 @@ internal fun Modifier.liquidGlassBackdrop(
     backgroundColor: Color,
     strength: Float,
     contentShadow: Boolean = true,
+    dimAtLowFrosting: Boolean = false,
 ): Modifier {
     val resources = LocalResources.current
     val factory = remember(resources) {
@@ -64,7 +66,9 @@ internal fun Modifier.liquidGlassBackdrop(
     }
     val frosting = effectiveGlassFrosting(LocalLiquidGlassFrosting.current)
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val style = LiquidGlassStyle(shape, layoutDirection, backgroundColor, frosting, strength)
+    // The clear step uses the minimum effective frost, followed by the 10% step.
+    val backdropDim = if (dimAtLowFrosting && frosting <= 0.1f) 0.3f * strength else 0f
+    val style = LiquidGlassStyle(shape, layoutDirection, backgroundColor, frosting, strength, backdropDim)
     return clip(shape)
         .hazeEffect(
             factory = factory,
@@ -84,6 +88,7 @@ private data class LiquidGlassStyle(
     val background: Color,
     val frosting: Float,
     val strength: Float,
+    val backdropDim: Float,
 ) {
     val blur: Dp get() = (24f * frosting * strength).dp
     // Increase depth with frosting so the lens remains visible through blur.
@@ -108,6 +113,7 @@ private class LiquidGlassRenderer(shaderCode: String) :
     private val shader = RuntimeShader(shaderCode)
     private var graphicsContext: GraphicsContext? = null
     private var layer: GraphicsLayer? = null
+    private var paddedOutput: GraphicsLayer? = null
     private var capturedInput: HazeEffectInputSnapshot? = null
     private var capturedSize = IntSize.Zero
     private var capturedBackground = Color.Unspecified
@@ -129,8 +135,9 @@ private class LiquidGlassRenderer(shaderCode: String) :
         val targetSize = IntSize(ceil(context.layerSize.width).toInt(), ceil(context.layerSize.height).toInt())
         if (targetSize.width <= 0 || targetSize.height <= 0) return
         val capture = layer?.takeUnless { it.isReleased } ?: run {
+            clearRetainedOutput()
             val owner = context.requireGraphicsContext().also { graphicsContext = it }
-            owner.createGraphicsLayer().also { layer = it; retained = false }
+            owner.createGraphicsLayer().also { layer = it }
         }
         if (context.hasDrawableInput && (!retained || capturedInput != context.inputSnapshot ||
                 capturedSize != targetSize || capturedBackground != style.background || capturedOffset != context.layerOffset)) {
@@ -147,6 +154,15 @@ private class LiquidGlassRenderer(shaderCode: String) :
         if (!retained || capturedSize != targetSize) {
             drawRect(style.background, size = context.modifierSize)
             return
+        }
+        // Resolve the shader before applying the outline clip so the light cast
+        // can sample the surrounding pixels in the padded capture.
+        val output = paddedOutput ?: checkNotNull(graphicsContext).createGraphicsLayer().also {
+            it.compositingStrategy = CompositingStrategy.Offscreen
+            paddedOutput = it
+        }
+        if (output.size != targetSize) {
+            output.record(targetSize) { drawLayer(capture) }
         }
         if (effectStyle != style || effectSize != targetSize || effectDensity != density || effectBounds != modifierBounds) {
             val body = modifierBounds
@@ -166,13 +182,19 @@ private class LiquidGlassRenderer(shaderCode: String) :
                         min(bottomLeftCornerRadius.x, bottomLeftCornerRadius.y),
                     )
                 }
-                else -> FloatArray(4)
+                // A smoothed popup path retains a circular arc at each corner. Use its
+                // radius for lensing while the path clips the flanking curves precisely.
+                else -> {
+                    val radius = (style.shape as? PopupCornerShape)?.circularRadius(body.size, this) ?: 0f
+                    FloatArray(4) { radius }
+                }
             }
             shader.setFloatUniform("body", body.left, body.top, body.width, body.height)
             shader.setFloatUniform("corners", cornerRadii)
             shader.setFloatUniform("textureSize", targetSize.width.toFloat(), targetSize.height.toFloat())
             shader.setFloatUniform("edgeWidth", min(11.dp.toPx(), min(body.width, body.height) / 5f).coerceAtLeast(1f))
             shader.setFloatUniform("strength", style.strength)
+            shader.setFloatUniform("backdropDim", style.backdropDim)
             shader.setFloatUniform("refractionDepth", style.refractionDepth)
             val lens = RenderEffect.createRuntimeShaderEffect(shader, "backdrop")
             val radius = style.blur.toPx()
@@ -188,7 +210,7 @@ private class LiquidGlassRenderer(shaderCode: String) :
         // the control. Clip on the canvas as well as the outer modifier's graphics layer.
         clipPath(outputClip) {
             translate(-context.layerOffset.x, -context.layerOffset.y) {
-                drawLayer(capture)
+                drawLayer(output)
             }
         }
     }
@@ -200,7 +222,9 @@ private class LiquidGlassRenderer(shaderCode: String) :
     }
 
     override fun clearRetainedOutput() {
-        layer?.let { graphicsContext?.releaseGraphicsLayer(it) }
+        paddedOutput?.takeUnless { it.isReleased }?.let { graphicsContext?.releaseGraphicsLayer(it) }
+        layer?.takeUnless { it.isReleased }?.let { graphicsContext?.releaseGraphicsLayer(it) }
+        paddedOutput = null
         layer = null
         graphicsContext = null
         capturedInput = null

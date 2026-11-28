@@ -6,6 +6,7 @@ uniform float4 corners; // top-left, top-right, bottom-right, bottom-left
 uniform float2 textureSize;
 uniform float edgeWidth;
 uniform float strength;
+uniform float backdropDim;
 uniform float refractionDepth;
 
 float distanceToGlass(float2 point) {
@@ -17,8 +18,43 @@ float distanceToGlass(float2 point) {
     return min(max(delta.x, delta.y), 0.0) + length(max(delta, 0.0)) - corner;
 }
 
+half3 backdropColor(float2 position) {
+    return backdrop.eval(clamp(position, float2(0.5), textureSize - 0.5)).rgb;
+}
+
+half3 reflectionPair(float2 position, float2 offset) {
+    return backdropColor(position + offset) + backdropColor(position - offset);
+}
+
+half3 castNearbyLight(half4 glass, float2 position, float inset, float2 outward, float lightFacing) {
+    float falloff = 1.0 - smoothstep(0.05, 1.95, inset / edgeWidth);
+    if (falloff <= 0.0 || strength <= 0.0) return glass.rgb;
+
+    // Average along the contour so nearby text and objects supply diffuse light.
+    float2 stepAlongEdge = float2(-outward.y, outward.x) * edgeWidth * 0.24 * strength;
+    float2 edgePosition = position + outward * inset;
+    float2 farPosition = edgePosition + outward * (edgeWidth * 1.6 + inset * 0.20) * strength;
+    float2 nearPosition = edgePosition + outward * (edgeWidth * 0.7 + inset * 0.30) * strength;
+    half3 farLight = backdropColor(farPosition) * 0.20
+        + reflectionPair(farPosition, stepAlongEdge) * 0.176
+        + reflectionPair(farPosition, stepAlongEdge * 2.0) * 0.121
+        + reflectionPair(farPosition, stepAlongEdge * 3.0) * 0.067
+        + reflectionPair(farPosition, stepAlongEdge * 4.0) * 0.036;
+    half3 nearLight = backdropColor(nearPosition) * 0.40
+        + reflectionPair(nearPosition, stepAlongEdge) * 0.24
+        + reflectionPair(nearPosition, stepAlongEdge * 2.0) * 0.06;
+    half3 ambient = farLight * 0.70 + nearLight * 0.30;
+
+    float lightShift = dot(float3(ambient - glass.rgb), float3(0.2126, 0.7152, 0.0722));
+    float compressedShift = lightShift / (1.0 + 1.65 * abs(lightShift));
+    half3 spill = clamp(ambient + half3(compressedShift - lightShift), 0.0, glass.a);
+    float direction = 0.68 + 0.32 * abs(2.0 * lightFacing - 1.0);
+    return mix(glass.rgb, spill, half(falloff * direction * 0.54 * strength));
+}
+
 half4 main(float2 position) {
     float distance = distanceToGlass(position);
+    if (distance > 1.0) return backdrop.eval(position);
     // A bounded bevel leaves an inset contour on large glass panels. A Gaussian
     // falloff keeps the full edge depth and eases into the center without a band boundary.
     float inwardDistance = min(distance, 0.0) / max(edgeWidth, 1.0);
@@ -61,6 +97,8 @@ half4 main(float2 position) {
     float rim = exp(-0.5 * rimDistance * rimDistance);
     float2 outward = gradient / max(length(gradient), 0.001);
     float lightFacing = clamp(0.5 + 0.5 * dot(outward, float2(-0.6, -0.8)), 0.0, 1.0);
+    glass.rgb = castNearbyLight(glass, position, max(-distance, 0.0), outward, lightFacing);
+    glass.rgb *= half(1.0 - backdropDim);
     half highlight = half(rim * (0.02 + 0.07 * lightFacing * lightFacing) * strength);
     glass.rgb += (half3(glass.a) - glass.rgb) * highlight;
     return glass;

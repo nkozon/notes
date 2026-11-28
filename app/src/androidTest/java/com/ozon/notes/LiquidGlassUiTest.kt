@@ -2,6 +2,7 @@ package com.ozon.notes
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -163,6 +165,91 @@ class LiquidGlassUiTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 33)
+    fun lowestTwoFrostingStepsDimPopupBackdropsButLeaveOtherGlassClear() {
+        var frosting by mutableFloatStateOf(0f)
+        compose.setContent {
+            val haze = rememberHazeState()
+            CompositionLocalProvider(
+                LocalAdvancedUiStyle provides AdvancedUiStyle.LIQUID_GLASS,
+                LocalLiquidGlassFrosting provides frosting,
+            ) {
+                Box(Modifier.size(240.dp, 100.dp).testTag("scene")) {
+                    Box(Modifier.fillMaxSize().advancedUiSource(haze).background(Color.White))
+                    Row(
+                        Modifier.align(Alignment.Center),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        for (isPopup in listOf(true, false)) {
+                            Box(
+                                Modifier.size(100.dp, 60.dp).advancedUiBlur(
+                                    haze, shape = RoundedCornerShape(24.dp), backgroundColor = Color.White,
+                                    liquidGlass = true, dimAtLowFrosting = isPopup,
+                                ),
+                            ) {
+                                Box(Modifier.align(Alignment.Center).size(12.dp).background(Color.Magenta))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        for ((level, brightness) in listOf(0f to 0.7f, 0.1f to 0.7f, 0.2f to 1f)) {
+            compose.runOnIdle { frosting = level }
+            val pixels = compose.onNodeWithTag("scene").captureToImage().toPixelMap()
+            val popupX = pixels.width / 4
+            val controlX = pixels.width * 3 / 4
+            val backdropY = pixels.height * 2 / 5
+            assertEquals("Popup backdrop brightness at $level", brightness, pixels[popupX, backdropY].red, 0.015f)
+            assertEquals(Color.White, pixels[controlX, backdropY])
+            assertEquals(Color.Magenta, pixels[popupX, pixels.height / 2])
+            assertEquals(Color.White, pixels[popupX, pixels.height / 10])
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun nearbyObjectsCastLightAndColorOntoTheGlass() {
+        val dark = Color(0xFF121318)
+        var outsideColor by mutableStateOf(dark)
+        compose.setContent {
+            val haze = rememberHazeState()
+            CompositionLocalProvider(LocalLiquidGlassFrosting provides 0f) {
+                Box(Modifier.size(220.dp, 150.dp)) {
+                    val stripeColor = outsideColor
+                    Canvas(Modifier.fillMaxSize().advancedUiSource(haze)) {
+                        drawRect(dark)
+                        // End the stripe 11 dp before the glass begins.
+                        drawRect(stripeColor, Offset(0f, 26.dp.toPx()), Size(size.width, 14.dp.toPx()))
+                    }
+                    Box(
+                        Modifier.align(Alignment.Center).size(144.dp, 48.dp).testTag("glass")
+                            .liquidGlassBackdrop(haze, RoundedCornerShape(50), dark, 1f),
+                    )
+                }
+            }
+        }
+        val lens = compose.onNodeWithTag("glass")
+        val unlit = lens.captureToImage().toPixelMap()
+        compose.runOnIdle { outsideColor = Color.Red }
+        val red = lens.captureToImage().toPixelMap()
+        compose.runOnIdle { outsideColor = Color.Blue }
+        val blue = lens.captureToImage().toPixelMap()
+        compose.runOnIdle { outsideColor = Color.White }
+        val white = lens.captureToImage().toPixelMap()
+
+        val x = unlit.width / 2
+        val y = (unlit.height * 8f / 48f).roundToInt()
+        assertTrue("The cast should track the nearby object's color",
+            red[x, y].red > blue[x, y].red + 0.07f && blue[x, y].blue > red[x, y].blue + 0.07f)
+        val glow = white[x, y].red - unlit[x, y].red
+        assertTrue("A nearby white object should cast a soft glow ($glow)", glow in 0.065f..0.16f)
+        val center = unlit.height / 2
+        assertTrue("The cast should fade toward the center", colorDifference(unlit[x, center], white[x, center]) < 0.03f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
     fun pillRefractsASmoothBackdropContinuouslyAcrossItsCenter() {
         var strength by mutableFloatStateOf(0f)
         compose.setContent {
@@ -252,8 +339,62 @@ class LiquidGlassUiTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 33)
+    fun headerPopupFormsABallThenBouncesIntoItsExpandedSize() {
+        var expanded by mutableStateOf(false)
+        val anchor = Rect(20f, 72f, 180f, 120f)
+        val target = Rect(20f, 72f, 300f, 280f)
+        lateinit var state: HeaderMorphState
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MaterialTheme {
+                val morph = rememberHeaderMorphState(expanded, anchor)
+                state = morph
+                HeaderMorphPopup(expanded, morph, onDismissRequest = { expanded = false }, alignEnd = false) {
+                    Text("Expanded menu", Modifier.padding(16.dp))
+                    Spacer(Modifier.height(140.dp))
+                }
+            }
+        }
+
+        fun boundsOverFrames(): List<Rect> = List(54) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle { state.frame(anchor, target, targetRadius = 36f).bounds }
+        }
+
+        compose.runOnIdle { expanded = true }
+        val opening = boundsOverFrames()
+        val ball = opening.indexOfFirst { abs(it.width - it.height) < 3f && it.width < 65f }
+        val bounce = opening.indexOfFirst { it.width > target.width + 3f }
+        assertTrue("The header should form a small ball before the popup expands", ball >= 0 && bounce > ball)
+        assertEquals(target.width, opening.last().width, 0.1f)
+        compose.onNodeWithText("Expanded menu").assertExists()
+
+        compose.runOnIdle { expanded = false }
+        val closing = boundsOverFrames()
+        assertEquals(anchor.width, closing.last().width, 0.1f)
+        compose.onNodeWithText("Expanded menu").assertDoesNotExist()
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun roundedSortOptionsRemainSelectable() {
+        var order by mutableStateOf(ListSortOrder.ALPHABETICAL)
+        compose.setContent {
+            MaterialTheme {
+                SortDropdown(selectedOrder = order, onOrderSelected = { order = it }, iconOnly = true)
+            }
+        }
+        compose.onNodeWithContentDescription("Sort:", substring = true).performClick()
+        compose.onNodeWithText("Reverse alphabetical").performClick()
+        compose.runOnIdle { assertEquals(ListSortOrder.REVERSE_ALPHABETICAL, order) }
+        compose.onNodeWithText("Reverse alphabetical").assertDoesNotExist()
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
     fun popupGlassSamplesAndRefreshesTheScreenBehindItsWindow() {
         var backdropColor by mutableStateOf(Color.Red)
+        var frosting by mutableFloatStateOf(0.3f)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             MaterialTheme {
@@ -262,7 +403,7 @@ class LiquidGlassUiTest {
                     LocalHazeState provides haze,
                     LocalAdvancedUiEnabled provides true,
                     LocalAdvancedUiStyle provides AdvancedUiStyle.LIQUID_GLASS,
-                    LocalLiquidGlassFrosting provides 0.3f,
+                    LocalLiquidGlassFrosting provides frosting,
                 ) {
                     Box(Modifier.size(360.dp, 260.dp)) {
                         Canvas(Modifier.fillMaxSize().advancedUiSource(haze, true)) {
@@ -273,8 +414,9 @@ class LiquidGlassUiTest {
                                 expanded = true,
                                 onDismissRequest = {},
                                 modifier = Modifier.width(180.dp).testTag("popup"),
+                                containerColor = Color.Transparent,
                             ) {
-                                Text("Glass menu", Modifier.padding(16.dp))
+                                Text("Glass menu", Modifier.testTag("popupLabel").padding(16.dp))
                                 Spacer(Modifier.height(80.dp))
                             }
                         }
@@ -283,7 +425,13 @@ class LiquidGlassUiTest {
             }
         }
         compose.mainClock.advanceTimeBy(500)
-        val red = compose.onNodeWithTag("popup").captureToImage().toPixelMap()
+        val popup = compose.onNodeWithTag("popup")
+        val red = popup.captureToImage().toPixelMap()
+        val popupBounds = popup.fetchSemanticsNode().boundsInRoot
+        val labelBounds = compose.onNodeWithTag("popupLabel").fetchSemanticsNode().boundsInRoot
+        val pixelsPerDp = red.width / 180f
+        assertEquals(14f, (labelBounds.left - popupBounds.left) / pixelsPerDp, 1f)
+        assertEquals(14f, (labelBounds.top - popupBounds.top) / pixelsPerDp, 1f)
         compose.runOnIdle { backdropColor = Color.Blue }
         compose.mainClock.advanceTimeBy(500)
         val blue = compose.onNodeWithTag("popup").captureToImage().toPixelMap()
@@ -291,6 +439,10 @@ class LiquidGlassUiTest {
         val blueSample = blue[blue.width / 2, blue.height * 3 / 4]
         assertTrue("The popup must capture the red screen", redSample.red > blueSample.red + 0.3f)
         assertTrue("The popup must refresh after background changes", blueSample.blue > redSample.blue + 0.3f)
+        compose.runOnIdle { frosting = 0.1f }
+        compose.mainClock.advanceTimeBy(500)
+        val dimmed = popup.captureToImage().toPixelMap()
+        assertEquals(blueSample.blue * 0.7f, dimmed[dimmed.width / 2, dimmed.height * 3 / 4].blue, 0.025f)
     }
 
     @Test

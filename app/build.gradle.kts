@@ -15,8 +15,8 @@ android {
         applicationId = "com.ozon.notes"
         minSdk = 30
         targetSdk = 36
-        versionCode = 58
-        versionName = "1.14.4"
+        versionCode = 60
+        versionName = "1.14.6"
 
         val localProperties = Properties()
         val localPropertiesFile = rootProject.file("local.properties")
@@ -62,6 +62,7 @@ dependencies {
     implementation(enforcedPlatform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
+    implementation("androidx.graphics:graphics-shapes:1.1.0")
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.google.fonts)
     implementation(libs.androidx.compose.material3)

@@ -548,6 +548,7 @@ fun ColorPopup(selectedColor: Color, onColorChange: (Color) -> Unit, onOpenPicke
             .shadow(4.dp, RoundedCornerShape(16.dp), clip = false)
             .advancedUiBlur(
                 liquidGlass = true,
+                dimAtLowFrosting = true,
                 hazeState = hazeState,
                 shape = RoundedCornerShape(16.dp),
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
@@ -634,6 +635,7 @@ fun ThicknessPopup(
             .shadow(4.dp, RoundedCornerShape(16.dp), clip = false)
             .advancedUiBlur(
                 liquidGlass = true,
+                dimAtLowFrosting = true,
                 hazeState = hazeState,
                 shape = RoundedCornerShape(16.dp),
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),

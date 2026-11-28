@@ -158,6 +158,7 @@ fun Modifier.advancedUiBlur(
     enabled: Boolean = true,
     liquidGlass: Boolean = false,
     contentShadow: Boolean = true,
+    dimAtLowFrosting: Boolean = false,
 ): Modifier {
     if (!enabled || hazeState == null || blurRadius <= 0.01.dp) return this
     val effectiveRadius = blurRadius.coerceAtLeast(0.dp)
@@ -171,6 +172,7 @@ fun Modifier.advancedUiBlur(
             backgroundColor = opaqueBackground,
             strength = (effectiveRadius / 24.dp).coerceIn(0f, 1f),
             contentShadow = contentShadow,
+            dimAtLowFrosting = dimAtLowFrosting,
         )
     }
     return this

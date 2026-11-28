@@ -319,7 +319,7 @@ fun ThemeScreen(
                                 AdvancedUiDropdownMenu(
                                     expanded = fontDropdownExpanded,
                                     onDismissRequest = { fontDropdownExpanded = false },
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = PopupCornerShape(28.dp),
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                 ) {
                                     AppFont.entries.forEach { appFontOption ->

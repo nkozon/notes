@@ -76,7 +76,7 @@ fun TagFilterDropdown(
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(vertical = 2.dp)
             ) {
                 listOf(TagFilterMode.OR to "OR", TagFilterMode.AND to "AND").forEachIndexed { index, (mode, label) ->
                     SegmentedButton(
@@ -95,15 +95,9 @@ fun TagFilterDropdown(
             }
             Spacer(Modifier.height(4.dp))
 
-            allTags.forEachIndexed { index, tag ->
+            allTags.forEach { tag ->
                 val isSelected = tag.id in selectedTagIds
-                val itemShape = when {
-                    isSelected -> CircleShape
-                    allTags.size == 1 -> RoundedCornerShape(16.dp)
-                    index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-                    index == allTags.lastIndex -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
-                    else -> RoundedCornerShape(4.dp)
-                }
+                val itemShape = if (isSelected) CircleShape else PopupOptionShape
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -126,7 +120,7 @@ fun TagFilterDropdown(
                         )
                     },
                     modifier = Modifier
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .padding(vertical = 3.dp)
                         .fillMaxWidth()
                         .clip(itemShape)
                         .background(
@@ -163,14 +157,14 @@ fun TagFilterDropdown(
                         textColor = MaterialTheme.colorScheme.error,
                         leadingIconColor = MaterialTheme.colorScheme.error
                     ),
-                    modifier = Modifier.padding(horizontal = 8.dp).clip(MaterialTheme.shapes.small)
+                    modifier = Modifier.clip(PopupOptionShape)
                 )
             }
             if (allTags.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
                     Button(

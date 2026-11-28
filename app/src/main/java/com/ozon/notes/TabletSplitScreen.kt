@@ -3,13 +3,11 @@ package com.ozon.notes
 import com.ozon.notes.RimSurface as Surface
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -68,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.first
 
 private data class LibraryPopupEntry(
     val id: Int,
@@ -336,72 +333,58 @@ internal fun TabletSplitScreen(
                         val isCurrentPopup = popup.id == categoryLaunch && libraryAction != null
                         val popupAction = if (isCurrentPopup) libraryAction else popup.action
                         val popupInset = with(density) { 8.dp.toPx() }
-                        val popupVisibility = remember { MutableTransitionState(false).apply { targetState = isCurrentPopup } }
-                        LaunchedEffect(isCurrentPopup) {
-                            popupVisibility.targetState = isCurrentPopup
-                            if (!isCurrentPopup) {
-                                snapshotFlow { popupVisibility.isIdle && !popupVisibility.currentState }.first { it }
-                                libraryPopups.removeAll { it.id == popup.id }
-                            }
+                        val bodyHeight = (libraryHeight - 72.dp).coerceAtLeast(48.dp)
+                        val sourceSize = 44.dp
+                        val sourceSelected = !isGlobalSearch && (isCurrentPopup || (settingsRoute == null && selectedCategory == popup.category))
+                        val sourceCorner = if (sourceSelected) 12.dp else sourceSize / 2f
+                        val sourceX = if (categoryAnchor != Rect.Zero) categoryAnchor.center.x - popupOrigin.x - with(density) { (sourceSize / 2f).toPx() } else 0f
+                        val sourceY = if (categoryAnchor != Rect.Zero) categoryAnchor.center.y - popupOrigin.y - popupInset - with(density) { (64.dp + sourceSize / 2f).toPx() } else 0f
+                        val source = with(density) {
+                            Rect(sourceX, sourceY, sourceX + sourceSize.toPx(), sourceY + sourceSize.toPx())
                         }
-                        androidx.compose.animation.AnimatedVisibility(
-                            visibleState = popupVisibility,
-                            enter = EnterTransition.None,
-                            exit = ExitTransition.None,
-                        ) {
-                            val widthProgress by transition.animateFloat(
-                                transitionSpec = {
-                                    if (isGlobalSearch) tween(if (targetState == EnterExitState.Visible) 360 else 420, delayMillis = if (targetState == EnterExitState.Visible) 80 else 0, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                    else if (targetState == EnterExitState.Visible) tween(560, delayMillis = 160, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                    else tween(560, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                }, label = "libraryJellyWidth",
-                            ) { if (it == EnterExitState.Visible) 1f else 0f }
-                            val heightProgress by transition.animateFloat(
-                                transitionSpec = {
-                                    if (isGlobalSearch) tween(if (targetState == EnterExitState.Visible) 360 else 420, delayMillis = if (targetState == EnterExitState.Visible) 80 else 0, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                    else if (targetState == EnterExitState.Visible) tween(620, delayMillis = 180, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                    else tween(560, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                }, label = "libraryJellyHeight",
-                            ) { if (it == EnterExitState.Visible) 1f else 0f }
-                            val movement by transition.animateFloat(
-                                transitionSpec = {
-                                    if (isGlobalSearch) tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                    else if (targetState == EnterExitState.Visible) tween(440, delayMillis = 45, easing = CubicBezierEasing(0.18f, 0.8f, 0.25f, 1f))
-                                    else tween(560, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                }, label = "libraryFlight",
-                            ) { if (it == EnterExitState.Visible) 1f else 0f }
-                            val searchFlight by transition.animateFloat(
-                                transitionSpec = {
-                                    if (isGlobalSearch) tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                    else if (targetState == EnterExitState.Visible) spring(
-                                        dampingRatio = 0.72f,
-                                        stiffness = 65f,
-                                        visibilityThreshold = 0.0001f,
-                                    ) else tween(560, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                }, label = "librarySearchFlight",
-                            ) { if (it == EnterExitState.Visible) 1f else 0f }
-                            val shapeProgress by transition.animateFloat(
-                                transitionSpec = {
-                                    if (isGlobalSearch) tween(if (targetState == EnterExitState.Visible) 360 else 420, delayMillis = if (targetState == EnterExitState.Visible) 80 else 0, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                    else if (targetState == EnterExitState.Visible) tween(620, delayMillis = 180, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                    else tween(560, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
-                                }, label = "libraryCircleMorph",
-                            ) { if (it == EnterExitState.Visible) 1f else 0f }
-                            val bodyHeight = (libraryHeight - 72.dp).coerceAtLeast(48.dp)
-                            // The rail lends its button to the overlay until the return morph settles.
-                            val sourceSize = 44.dp
-                            val sourceSelected = !isGlobalSearch && (isCurrentPopup || (settingsRoute == null && selectedCategory == popup.category))
-                            val sourceCorner = if (sourceSelected) 12.dp else sourceSize / 2f
-                            val morphWidth = if (isGlobalSearch) sidebarWidth else (sourceSize + (sidebarWidth - sourceSize) * widthProgress).coerceAtLeast(1.dp)
-                            val morphHeight = if (isGlobalSearch) bodyHeight else (sourceSize + (bodyHeight - sourceSize) * heightProgress).coerceAtLeast(1.dp)
-                            val morphProgress = minOf(widthProgress, heightProgress).coerceIn(0f, 1f)
-                            val morphShape = RoundedCornerShape(sourceCorner + (36.dp - sourceCorner) * shapeProgress.coerceIn(0f, 1f))
+                        val morph = rememberHeaderMorphState(!isGlobalSearch && isCurrentPopup, source)
+                        val searchVisibility = remember { MutableTransitionState(false).apply {
+                            targetState = isGlobalSearch && isCurrentPopup
+                        } }
+                        LaunchedEffect(isCurrentPopup) {
+                            searchVisibility.targetState = isGlobalSearch && isCurrentPopup
+                        }
+                        val searchTransition = rememberTransition(searchVisibility, label = "Tablet search")
+                        val searchTravel by searchTransition.animateFloat(
+                            transitionSpec = { tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)) },
+                            label = "Search travel",
+                        ) { if (it) 1f else 0f }
+                        val searchReveal by searchTransition.animateFloat(
+                            transitionSpec = {
+                                tween(if (targetState) 360 else 420, delayMillis = if (targetState) 80 else 0,
+                                    easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
+                            },
+                            label = "Search results",
+                        ) { if (it) 1f else 0f }
+                        val animating = if (isGlobalSearch) searchTransition.isRunning || searchTransition.currentState
+                            else morph.visible
+                        LaunchedEffect(isCurrentPopup, animating) {
+                            if (!isCurrentPopup && !animating) libraryPopups.removeAll { it.id == popup.id }
+                        }
+                        if (isCurrentPopup || animating) {
+                            val frame = with(density) {
+                                morph.frame(
+                                    source, Rect(0f, 0f, sidebarWidth.toPx(), bodyHeight.toPx()),
+                                    40.dp.toPx(), sourceCorner.toPx(),
+                                )
+                            }
+                            val morphWidth = if (isGlobalSearch) sidebarWidth else with(density) { frame.bounds.width.toDp() }.coerceAtLeast(1.dp)
+                            val morphHeight = if (isGlobalSearch) bodyHeight else with(density) { frame.bounds.height.toDp() }.coerceAtLeast(1.dp)
+                            val morphProgress = if (isGlobalSearch) searchReveal else morph.progress.value.coerceIn(0f, 1f)
+                            val morphShape = PopupCornerShape(
+                                radius = if (isGlobalSearch) 40.dp else with(density) { frame.radius.toDp() },
+                                smoothing = if (isGlobalSearch) PopupCornerSmoothing else PopupCornerSmoothing * morphProgress,
+                            )
+                            val searchFlight = if (isGlobalSearch) searchTravel else morphProgress
                             val popupColor = advancedUiSurfaceColor(
                                 originalColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 liquidGlass = true,
                             )
-                            val sourceX = if (categoryAnchor != Rect.Zero) categoryAnchor.center.x - popupOrigin.x - with(density) { (sourceSize / 2f).toPx() } else 0f
-                            val sourceY = if (categoryAnchor != Rect.Zero) categoryAnchor.center.y - popupOrigin.y - popupInset - with(density) { (64.dp + sourceSize / 2f).toPx() } else 0f
                             Row(Modifier.height(libraryHeight).padding(top = 8.dp)) {
                                 Column(Modifier.width(sidebarWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     val query by notesViewModel.searchQuery.collectAsStateWithLifecycle()
@@ -511,7 +494,7 @@ internal fun TabletSplitScreen(
                                             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
                                                 .offset {
                                                     if (isGlobalSearch) IntOffset.Zero
-                                                    else IntOffset((sourceX * (1f - movement)).roundToInt(), (sourceY * (1f - movement)).roundToInt())
+                                                    else IntOffset(frame.bounds.left.roundToInt(), frame.bounds.top.roundToInt())
                                                 }
                                                 .requiredSize(morphWidth, morphHeight)
                                                 .graphicsLayer {
@@ -531,16 +514,20 @@ internal fun TabletSplitScreen(
                                                     backgroundColor = MaterialTheme.colorScheme.background,
                                                     enabled = advancedUi,
                                                     liquidGlass = true,
+                                                    dimAtLowFrosting = true,
                                                 ),
                                             shape = morphShape,
                                             color = if (isGlobalSearch) popupColor else lerp(
-                                                if (sourceSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                                if (sourceSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                                 popupColor,
                                                 morphProgress,
                                             ),
                                             shadowElevation = 0.dp,
                                         ) {
-                                            Box(Modifier.fillMaxSize()) {
+                                            Box(
+                                                Modifier.fillMaxSize(),
+                                                contentAlignment = if (isGlobalSearch) Alignment.TopStart else Alignment.Center,
+                                            ) {
                                             Icon(
                                                 imageVector = popup.category.getIcon(),
                                                 contentDescription = null,
@@ -552,8 +539,15 @@ internal fun TabletSplitScreen(
                                             RetainedLibraryContent(
                                                 active = isCurrentPopup,
                                                 modifier = Modifier.requiredSize(sidebarWidth, bodyHeight).graphicsLayer {
-                                                    alpha = ((minOf(widthProgress, heightProgress) - 0.25f) / 0.75f).coerceIn(0f, 1f)
-                                                },
+                                                    alpha = if (isGlobalSearch) {
+                                                        ((morphProgress - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                                                    } else ((morphProgress - 0.15f) / 0.65f).coerceIn(0f, 1f)
+                                                    if (!isGlobalSearch) {
+                                                        val contentScale = minOf(morphWidth / sidebarWidth, morphHeight / bodyHeight)
+                                                        scaleX = contentScale
+                                                        scaleY = contentScale
+                                                    }
+                                                }.padding(vertical = PopupMenuInset),
                                             ) {
                                                 NoteListScreen(
                                                     notesViewModel = notesViewModel,
